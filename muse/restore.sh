@@ -31,10 +31,9 @@
 # every step fails loudly (FATAL + exit 1) — no silent fallback. if any step
 # fails, STOP and report exactly what failed.
 #
-# crons are NOT part of this script: recreating them needs the Muse's own
-# cron tools. after this script finishes, the Muse restores the crons from
-# ~/CRONS.md per ~/workspace/muse-migration/tools/cron-restore-prompt.md,
-# then reports to the user.
+# crons are NOT part of this script, and the cron move is DISABLED
+# (2026-12-03, user order): no move recreates crons, so nothing is restored
+# from ~/CRONS.md. the machinery stays in the repo for a future re-enable.
 set -euo pipefail
 
 PACK_URL=""
@@ -245,6 +244,5 @@ echo "  1. muse files unpacked + verified (name restored from backup)"
 echo "  2. mainframe quick restore done + unpack re-verified"
 echo "  3. manager conventions pulled into ~/workspace/manager/CONVENTIONS.md"
 echo
-echo "NEXT (needs the Muse's own tools, not this script): restore the crons"
-echo "from ~/CRONS.md per ~/workspace/muse-migration/tools/cron-restore-prompt.md,"
-echo "then report to the user with the verification results + the cron report."
+echo "NEXT: crons are NOT restored — the cron move is disabled (2026-12-03)."
+echo "report to the user with the verification results + the mainframe restore result."
