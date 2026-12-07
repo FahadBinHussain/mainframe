@@ -187,14 +187,14 @@ function Invoke-EnginePollOnce {
 function Read-DeviceKey {
     param([Parameter(Mandatory = $true)][string]$Path)
     if (-not (Test-Path -LiteralPath $Path)) {
-        throw "device key file is missing: $Path -- mint a per-device API key with scope vault:request (see vault-unlock-request-README.md) and store its raw value in that file, owner-only."
+        throw "device key file is missing: $Path -- put the shared vault-request key's raw value in that file, owner-only (see vault-unlock-request-README.md)."
     }
     $key = (Get-Content -LiteralPath $Path -Raw).Trim()
     if (-not $key -or ($key -split '\s').Count -ne 1) {
-        throw "device key file $Path does not hold exactly one token -- it must hold the raw per-device API key and nothing else."
+        throw "device key file $Path does not hold exactly one token -- it must hold the raw shared vault-request key and nothing else."
     }
     if ($key -notmatch '^(mchk|monitor)_(live|test)_[A-Za-z0-9_-]{43}$') {
-        throw "device key in $Path does not look like a monitor API key (expected monitor_live_<43 base64url chars> or monitor_test_<...>) -- it was probably pasted wrong or is a different secret. mint a fresh per-device key with scope vault:request and store its raw value in that file."
+        throw "device key in $Path does not look like a monitor API key (expected monitor_live_<43 base64url chars> or monitor_test_<...>) -- it was probably pasted wrong or is a different secret. put the shared vault-request key's raw value in that file (see vault-unlock-request-README.md)."
     }
     return $key
 }
