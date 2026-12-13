@@ -2371,6 +2371,29 @@ function Get-VaultMasterPassword {
     # plainly (2026-11-26). a wrong reason is worse than no reason.
     if ([string]::IsNullOrWhiteSpace($PromptContext)) { $PromptContext = 'no reason specified' }
 
+    # Default path (2026-12-13): delegate to wopr's vault-unlock-request.ps1
+    # (Jarvis floating toast via POST https://wopr.onrender.com/api/vault/unlock-requests).
+    # Phone ntfy/ADB popup is DISABLED unless MAINFRAME_PHONE_APPROVALS=1.
+    if ($env:MAINFRAME_PHONE_APPROVALS -ne '1') {
+        $woprRequester = if ($env:WOPR_VAULT_REQUESTER) {
+            $env:WOPR_VAULT_REQUESTER
+        } else {
+            Join-Path $env:USERPROFILE 'Downloads\automata-private\monitor\vault\windows\vault-unlock-request.ps1'
+        }
+        if (-not (Test-Path -LiteralPath $woprRequester)) {
+            throw "wopr vault requester not found at $woprRequester (phone approvals are DISABLED; set WOPR_VAULT_REQUESTER or clone automata-private)"
+        }
+        Write-Host "phone approvals DISABLED — sending unlock request directly to Jarvis (wopr.onrender.com)..." -ForegroundColor Yellow
+        $argsList = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $woprRequester, '-NoPhone', '-Context', $PromptContext, '-TimeoutSeconds', [string]$TimeoutSeconds)
+        if ($Agent) { $argsList += @('-Agent', $Agent) }
+        if ($Model) { $argsList += @('-Model', $Model) }
+        & pwsh @argsList
+        if ($LASTEXITCODE -eq 0) {
+            return '__SESSION_ALREADY_UNLOCKED__'
+        }
+        return $null
+    }
+
     # Resolve ntfy topic
     if (-not $NtfyTopic) {
         $NtfyTopic = Get-VaultNtfyTopic
