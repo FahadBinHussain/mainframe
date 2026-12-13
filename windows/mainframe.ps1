@@ -2421,21 +2421,21 @@ function Get-VaultMasterPassword {
         # push, not the terminal.
         Write-Verbose "approval url: $url"
 
-        if ($env:MAINFRAME_PHONE_APPROVALS -eq '1') {
-            if ($NtfyTopic) {
-                $sent = Send-VaultApprovalNotification -Topic $NtfyTopic -Url $url -Code $code -PromptContext $PromptContext -HostName $HostName -Agent $resolvedAgent -Model $resolvedModel -Server $resolvedServer
-                if ($sent) {
-                    Write-Host "push notification sent (ntfy topic $(Get-NtfyTopicFingerprint -Topic $NtfyTopic))" -ForegroundColor Green
-                } else {
-                    # rule 8: no silent degradation. without the push the phone
-                    # never hears about this request, so waiting would burn the
-                    # whole timeout and fail for a reason nobody was told about.
-                    throw "phone approval push failed, so the phone was never notified. the request was NOT sent to the relay at $resolvedServer. check the relay (a 429 here means the ntfy rate limit is tripped - another pending approval polling every 2s is usually the cause). no approval can arrive now."
-                }
+        # Always publish to the relay topic — Jarvis reads pending unlock requests from it.
+        if ($NtfyTopic) {
+            $sent = Send-VaultApprovalNotification -Topic $NtfyTopic -Url $url -Code $code -PromptContext $PromptContext -HostName $HostName -Agent $resolvedAgent -Model $resolvedModel -Server $resolvedServer
+            if ($sent) {
+                Write-Host "unlock request published to relay for Jarvis (topic $(Get-NtfyTopicFingerprint -Topic $NtfyTopic))" -ForegroundColor Green
+            } else {
+                # rule 8: no silent degradation.
+                throw "vault unlock publish failed, so Jarvis was never notified. the request was NOT sent to the relay at $resolvedServer. check the relay (a 429 here means the ntfy rate limit is tripped). no approval can arrive now."
             }
+        }
+
+        if ($env:MAINFRAME_PHONE_APPROVALS -eq '1') {
             $opened = Open-VaultApprovalOnPhone -Url $url
         } else {
-            Write-Host "phone approval leg DISABLED — sent to Jarvis only ($resolvedServer). Approve [ $code ] in Jarvis." -ForegroundColor Yellow
+            Write-Host "phone ADB popup DISABLED — approve [ $code ] in Jarvis (https://wopr.onrender.com)." -ForegroundColor Yellow
         }
 
         Write-Host "waiting for approval of [ $code ] in Jarvis (or ~/Downloads/mainframe-vault-pass.enc) ..." -ForegroundColor Yellow
