@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     mainframe: the ONE script. every mainframe operation lives here.
 
@@ -2408,33 +2408,37 @@ function Get-VaultMasterPassword {
 
         $callerDisplay = if ($resolvedModel) { "$resolvedAgent ($resolvedModel) @ $HostName" } else { "$resolvedAgent @ $HostName" }
 
-        Write-Host "`n==> 1-tap mobile approval for $PromptContext" -ForegroundColor Cyan
+        Write-Host "`n==> JARVIS APPROVAL for $PromptContext" -ForegroundColor Cyan
         Write-Host "==================================================" -ForegroundColor Green
         Write-Host "  VERIFICATION CODE: [ $code ]" -ForegroundColor Green
         Write-Host "  Caller: $callerDisplay" -ForegroundColor White
         Write-Host "  Context: $PromptContext" -ForegroundColor Gray
-        Write-Host "  (Ensure the number on your phone matches $code)" -ForegroundColor Yellow
+        Write-Host "  Approve in Jarvis (https://wopr.onrender.com) — matching code $code" -ForegroundColor Yellow
+        Write-Host "  NOTE: phone approvals (ntfy / ADB popup) are DISABLED; we ALWAYS approve in Jarvis." -ForegroundColor Yellow
         Write-Host "==================================================" -ForegroundColor Green
         # the full URL carries k/sid/code - it lands in transcripts and logs,
         # so it only prints with -Verbose (L19). the phone gets it via the
         # push, not the terminal.
         Write-Verbose "approval url: $url"
 
-        if ($NtfyTopic) {
-            $sent = Send-VaultApprovalNotification -Topic $NtfyTopic -Url $url -Code $code -PromptContext $PromptContext -HostName $HostName -Agent $resolvedAgent -Model $resolvedModel -Server $resolvedServer
-            if ($sent) {
-                Write-Host "push notification sent (ntfy topic $(Get-NtfyTopicFingerprint -Topic $NtfyTopic))" -ForegroundColor Green
-            } else {
-                # rule 8: no silent degradation. without the push the phone
-                # never hears about this request, so waiting would burn the
-                # whole timeout and fail for a reason nobody was told about.
-                throw "phone approval push failed, so the phone was never notified. the request was NOT sent to the relay at $resolvedServer. check the relay (a 429 here means the ntfy rate limit is tripped - another pending approval polling every 2s is usually the cause). no approval can arrive now."
+        if ($env:MAINFRAME_PHONE_APPROVALS -eq '1') {
+            if ($NtfyTopic) {
+                $sent = Send-VaultApprovalNotification -Topic $NtfyTopic -Url $url -Code $code -PromptContext $PromptContext -HostName $HostName -Agent $resolvedAgent -Model $resolvedModel -Server $resolvedServer
+                if ($sent) {
+                    Write-Host "push notification sent (ntfy topic $(Get-NtfyTopicFingerprint -Topic $NtfyTopic))" -ForegroundColor Green
+                } else {
+                    # rule 8: no silent degradation. without the push the phone
+                    # never hears about this request, so waiting would burn the
+                    # whole timeout and fail for a reason nobody was told about.
+                    throw "phone approval push failed, so the phone was never notified. the request was NOT sent to the relay at $resolvedServer. check the relay (a 429 here means the ntfy rate limit is tripped - another pending approval polling every 2s is usually the cause). no approval can arrive now."
+                }
             }
+            $opened = Open-VaultApprovalOnPhone -Url $url
+        } else {
+            Write-Host "phone approval leg DISABLED — sent to Jarvis only ($resolvedServer). Approve [ $code ] in Jarvis." -ForegroundColor Yellow
         }
 
-        $opened = Open-VaultApprovalOnPhone -Url $url
-
-        Write-Host "waiting for 1-tap fingerprint approval on phone (or ~/Downloads/mainframe-vault-pass.enc) ..." -ForegroundColor Yellow
+        Write-Host "waiting for approval of [ $code ] in Jarvis (or ~/Downloads/mainframe-vault-pass.enc) ..." -ForegroundColor Yellow
         $ct = Wait-VaultApprovalCiphertext -Sid $sid -TimeoutSeconds $TimeoutSeconds -StartTimeUtc $StartTimeUtc -Rsa $rsa -Server $resolvedServer
 
         if ($ct -eq '__SESSION_ALREADY_UNLOCKED__') {
@@ -2475,7 +2479,7 @@ function Get-VaultMasterPassword {
             return $pw
         } else {
             $null = Send-VaultRequestExpired -Sid $sid -HostName $HostName -Code $code -Server $resolvedServer
-            Write-MainframeWarning "phone approval timed out after $TimeoutSeconds seconds."
+            Write-MainframeWarning "Jarvis approval [ $code ] timed out after $TimeoutSeconds seconds (phone approvals are disabled)."
             return $null
         }
     } finally {
